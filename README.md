@@ -1,6 +1,6 @@
-# Buddy
+# Claude Buddies
 
-A minimal Claude chat on a starfield, with **Buddy** — a glowing ASCII character who lives behind the input line. He peeks out, pops up, walks to your cursor, waves, dances, stargazes, trips, naps, and reacts to replies.
+Claude Buddies: a minimal Claude chat on a starfield, with **Buddy** — a glowing ASCII character who lives behind the input line. He peeks out, pops up, walks to your cursor, waves, dances, stargazes, trips, naps, and reacts to replies.
 
 ## Run locally
 
