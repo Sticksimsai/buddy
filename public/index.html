@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buddy chat</title>
+<meta name="claude:search" content="A minimal chat page for talking to Claude, set on a dark starfield. Buddy, a glowing orange ASCII character, lives behind the input line: he peeks out, pops up full body, walks to your cursor, waves, dances, stargazes, trips, falls asleep and reacts to messages. Like a terminal chat with a desk pet or tamagotchi companion.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#070a14;--ink:#e6e9f2;--dim:#7d8499;--line:#d9dde8;--glow:#ffb020;--glow2:#ffcf6b;--you:#9fb4ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 120%,#111833 0%,var(--bg) 60%);color:var(--ink);font:15px/1.6 "JetBrains Mono",ui-monospace,Menlo,monospace;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+main{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;max-width:880px;margin:0 auto;padding:0 20px}
+#log{flex:1;overflow-y:auto;padding:40px 4px 150px;display:flex;flex-direction:column;gap:18px;scrollbar-width:thin;scrollbar-color:#2a3150 transparent}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.msg.you{color:var(--you)}
+.msg.you::before{content:"› ";color:var(--dim)}
+.msg.sys{color:var(--dim);font-size:13px}
+#hello{margin:auto 0 0;color:var(--dim);font-size:14px}
+#hello b{color:var(--glow);font-weight:400;text-shadow:0 0 8px rgba(255,176,32,.6)}
+</style>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+<div id="log" aria-live="polite">
+<p id="hello">this is <b>Buddy</b>. he lives behind your input line. type something, or poke him.</p>
+</div>
+
+<style>
+#dock{position:relative;padding-bottom:20px}
+#stage{position:absolute;left:0;right:0;bottom:100%;height:170px;pointer-events:none;clip-path:inset(-600px -600px 0 -600px)}
+#bx{position:absolute;bottom:0;left:0}
+#by{font:700 20px/1.1 "JetBrains Mono",monospace;transform:translateY(var(--y,6.2em));transition:transform .42s cubic-bezier(.3,1.6,.5,1)}
+#bj{transform-origin:50% 100%}
+#spr{margin:0;font:inherit;color:var(--glow);text-shadow:0 0 6px rgba(255,176,32,.9),0 0 18px rgba(255,160,20,.5);white-space:pre;pointer-events:auto;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent}
+.hop{animation:hop .45s ease}
+.big{animation:big .7s cubic-bezier(.3,1.3,.5,1)}
+.wig{animation:wig .35s ease 2}
+.shake{animation:shake .5s linear}
+.squish{animation:squish .35s ease}
+@keyframes hop{0%,100%{transform:none}40%{transform:translateY(-18px)}75%{transform:scale(1.06,.9)}}
+@keyframes big{0%{transform:scale(1.1,.85)}35%{transform:translateY(-46px) scale(.95,1.08)}70%{transform:translateY(0) scale(1.1,.88)}100%{transform:none}}
+@keyframes wig{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+@keyframes shake{20%,60%{transform:translateX(-4px) rotate(-3deg)}40%,80%{transform:translateX(4px) rotate(3deg)}}
+@keyframes squish{50%{transform:scale(1.15,.8)}}
+#bubble{position:absolute;bottom:100%;left:50%;transform:translate(-50%,0) scale(.6);transform-origin:50% 100%;margin-bottom:8px;background:#141a2e;border:1px solid #3a4266;color:var(--glow2);font:400 13px/1.4 "JetBrains Mono",monospace;padding:6px 10px;border-radius:9px;white-space:nowrap;opacity:0;transition:opacity .15s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+#bubble.on{opacity:1;transform:translate(-50%,0) scale(1)}
+#bubble::after{content:"";position:absolute;top:100%;left:50%;margin-left:-5px;border:5px solid transparent;border-top-color:#3a4266}
+.pt{position:absolute;bottom:0;color:var(--glow2);font:700 16px "JetBrains Mono",monospace;text-shadow:0 0 8px rgba(255,190,60,.9);animation:float 1.7s ease-out forwards}
+@keyframes float{0%{transform:translate(0,0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translate(var(--dx),-90px) scale(1.1);opacity:0}}
+.bar{border:0;height:2px;margin:0;background:var(--line);box-shadow:0 0 6px rgba(220,225,240,.55),0 0 14px rgba(200,210,240,.25)}
+form{position:relative;display:flex;align-items:flex-start;gap:12px;padding:14px 4px}
+form>span{color:var(--line);font-size:22px;line-height:24px;text-shadow:0 0 8px rgba(255,255,255,.6)}
+#in{flex:1;background:transparent;border:0;outline:0;color:var(--ink);font:16px/24px "JetBrains Mono",monospace;caret-color:transparent;resize:none;max-height:144px;padding:0;margin:0}
+#caret{position:absolute;width:11px;height:22px;background:#f1f3fa;box-shadow:0 0 10px rgba(255,255,255,.8);pointer-events:none;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+#meas{position:absolute;visibility:hidden;white-space:pre;font:16px "JetBrains Mono",monospace}
+.hint{color:var(--dim);font-size:12px;text-align:right;margin:8px 4px 0}
+.hint button{background:none;border:0;color:var(--dim);font:inherit;text-decoration:underline;cursor:pointer;padding:6px}
+</style>
+<div id="dock">
+<div id="stage" aria-hidden="false">
+<div id="bx"><div id="by"><div id="bubble"></div><div id="bj"><pre id="spr" role="img" aria-label="Buddy"></pre></div></div></div>
+</div>
+<hr class="bar">
+<form id="f" autocomplete="off">
+<span aria-hidden="true">›</span>
+<textarea id="in" rows="1" aria-label="Message"></textarea>
+<div id="caret"></div><span id="meas"></span>
+</form>
+<hr class="bar">
+<p class="hint">enter to send · shift+enter for a new line · <button id="clear" type="button">clear</button></p>
+</div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+/* ---------- stars ---------- */
+const cv=$('sky'),cx=cv.getContext('2d');let stars=[];
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function size(){cv.width=innerWidth*devicePixelRatio;cv.height=innerHeight*devicePixelRatio;stars=Array.from({length:Math.round(innerWidth*innerHeight/3500)},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height*.85,r:(Math.random()*1.1+.3)*devicePixelRatio,p:Math.random()*6.28,s:.5+Math.random()*1.5,c:Math.random()<.08?'255,200,140':Math.random()<.1?'170,200,255':'255,255,255'}))}
+function sky(t){cx.clearRect(0,0,cv.width,cv.height);for(const s of stars){const a=.35+.45*Math.sin(t/1000*s.s+s.p);cx.fillStyle=`rgba(${s.c},${a})`;cx.beginPath();cx.arc(s.x,s.y,s.r,0,6.28);cx.fill()}if(!still)requestAnimationFrame(sky)}
+const skyObs=new ResizeObserver(size);skyObs.observe(document.body);size();requestAnimationFrame(sky);
+
+/* ---------- Buddy: sprite ---------- */
+const spr=$('spr'),bx=$('bx'),by=$('by'),bj=$('bj'),bub=$('bubble'),stage=$('stage');
+const EARS={n:'  n_____n  ',u:'  u_____u  ',a:'  ∩_____∩  '};
+const ARMS={down:' /|     |\\ ',up:' \\|     |/ ',wa:' /|     |/ ',wb:' /|     |─ ',hips:' >|     |< ',out:' ─|     |─ ',chin:' /|     |> ',lup:' \\|     |\\ '};
+const LEGS={stand:'   ┘   └   ',w1:'   /   |   ',w2:'   |   \\   ',jump:'   \\   /   ',sit:'  ═╛   ╘═  ',tap:'   ┘   /   '};
+const S={ears:'n',eye:'◎',eyeL:null,eyeR:null,mouth:' ',look:0,arms:'down',legs:'stand'};
+function draw(){
+  const L=S.eyeL||S.eye,R=S.eyeR||S.eye,m=S.mouth;
+  const inner=S.look<0?`${L} ${m} ${R}  `:S.look>0?`  ${L} ${m} ${R}`:` ${L} ${m} ${R} `;
+  spr.textContent=[EARS[S.ears],' ('+inner+') ',ARMS[S.arms],'  |_____|  ',LEGS[S.legs]].join('\n');
+}
+function set(o){if('eye' in o&&!('eyeL' in o))o.eyeL=o.eyeR=null;Object.assign(S,o);draw()}
+const NEUTRAL={ears:'n',eye:'◎',mouth:' ',look:0,arms:'down',legs:'stand'};
+function reset(){set({...NEUTRAL})}
+draw();
+
+let X=0,P='hide';
+const maxX=()=>Math.max(0,stage.clientWidth-spr.offsetWidth);
+const home=()=>maxX()-24;
+function setX(x){X=Math.max(0,Math.min(maxX(),x));bx.style.transform=`translateX(${X}px)`}
+function pop(s){P=s;by.style.setProperty('--y',{hide:'6.4em',peek:'3.35em',full:'0em'}[s])}
+function anim(cls){bj.className='';void bj.offsetWidth;bj.className=cls;clearTimeout(anim.t);anim.t=setTimeout(()=>bj.className='',900)}
+let bubT;
+function say(t,ms=2400){bub.textContent=t;bub.classList.add('on');clearTimeout(bubT);if(ms)bubT=setTimeout(()=>bub.classList.remove('on'),ms)}
+function hush(){bub.classList.remove('on')}
+function fx(ch,n=1){for(let i=0;i<n;i++)setTimeout(()=>{const p=document.createElement('span');p.className='pt';p.textContent=ch;p.style.left=(X+spr.offsetWidth/2+rnd(-24,24))+'px';p.style.bottom=(P==='full'?100:P==='peek'?40:0)+'px';p.style.setProperty('--dx',rnd(-30,30)+'px');stage.appendChild(p);setTimeout(()=>p.remove(),1800)},i*180)}
+const dockObs=new ResizeObserver(()=>setX(X));dockObs.observe(stage);
+
+/* ---------- routines (interruptible) ---------- */
+let run=0,doing=false;
+function act(fn){
+  const id=++run;doing=true;
+  const c={w:ms=>new Promise((r,j)=>setTimeout(()=>id===run?r():j('stop'),ms)),live:()=>id===run};
+  return fn(c).catch(e=>{if(e!=='stop')console.error(e)}).finally(()=>{if(id===run)doing=false});
+}
+async function walk(c,x,speed=1){
+  x=Math.max(0,Math.min(maxX(),x));const dir=Math.sign(x-X);if(!dir)return;
+  set({look:dir,legs:'w1'});let f=0;
+  while(Math.abs(x-X)>3){setX(X+dir*Math.min(6*speed,Math.abs(x-X)));set({legs:f%2?'w1':'w2'});bj.style.transform=f%2?'translateY(-2px)':'';f++;await c.w(85)}
+  bj.style.transform='';set({legs:'stand'});
+}
+async function blink(c){const e=S.eye;set({eye:'-'});await c.w(130);set({eye:e})}
+async function wave(c,n=6){for(let i=0;i<n;i++){set({arms:i%2?'wa':'wb'});await c.w(200)}set({arms:'down'})}
+async function settle(c){await c.w(rnd(600,1400));reset();if(Math.random()<.65)pop('peek')}
+
+/* ---------- idle behaviours ---------- */
+const lastUserWord=()=>{const u=hist.filter(m=>m.role==='user').pop();if(!u)return null;const w=u.content.split(/\W+/).filter(s=>s.length>3);return w.length?pick(w).toLowerCase():null};
+const IDLE=[
+  async c=>{ // wave hello
+    pop('full');await c.w(380);set({eye:'^',mouth:'ω'});say(pick(['hi!','hey you ✦','hello hello','*waves*','still here!']));await wave(c);await settle(c)},
+  async c=>{ // stroll
+    pop('full');await c.w(380);await walk(c,rnd(0,maxX()));await c.w(300);set({look:-1});await c.w(500);set({look:1});await c.w(500);set({look:0});
+    if(Math.random()<.5)say(pick(['nice spot','hm hm~','*hums*','la la']));await settle(c)},
+  async c=>{ // peekaboo
+    pop('hide');await c.w(500);setX(rnd(0,maxX()));await c.w(250);pop('peek');await c.w(500);set({look:-1});await c.w(450);set({look:1});await c.w(450);
+    set({look:0,eye:'O',mouth:'o'});pop('full');anim('hop');say('peekaboo!');await c.w(1400);await settle(c)},
+  async c=>{ // dance
+    pop('full');await c.w(380);say('♪ ♫ ♪',3000);set({eye:'^',mouth:'ω'});
+    for(let i=0;i<12;i++){set({arms:i%2?'up':'hips',legs:i%2?'w1':'w2'});if(i%3==0)fx(pick(['♪','♫']));if(i%4==0)anim('squish');await c.w(230)}
+    await settle(c)},
+  async c=>{ // stretch + yawn
+    pop('full');await c.w(380);set({arms:'up',eye:'-',mouth:'o'});anim('squish');say('*yaaawn*');await c.w(1300);set({arms:'down',eye:'◎',mouth:' '});await blink(c);await settle(c)},
+  async c=>{ // stargaze
+    pop('full');await c.w(380);set({legs:'sit',eye:'˘',mouth:'ω'});anim('squish');await c.w(700);
+    say(pick(['pretty stars','✦ make a wish ✦','i named that one steve','so many dots up there']),3000);fx('✦',3);await c.w(3200);await settle(c)},
+  async c=>{ // double hop
+    pop('full');await c.w(380);for(let i=0;i<2;i++){set({legs:'jump',arms:'up',eye:'^'});anim('hop');await c.w(450);set({legs:'stand',arms:'down'});await c.w(120)}await settle(c)},
+  async c=>{ // trip
+    pop('full');await c.w(380);await walk(c,X+(X>maxX()/2?-90:90),1.4);set({legs:'jump',eye:'×',mouth:'o',arms:'out'});anim('shake');say('oops');fx('*',2);await c.w(1100);
+    set({eye:'^',mouth:'ω',arms:'down',legs:'stand'});say("i'm ok!");await c.w(900);await settle(c)},
+  async c=>{ // think about the chat
+    const w=lastUserWord();if(!w)return;
+    pop('full');await c.w(380);set({arms:'chin',eye:'◔'});say(`still thinking about "${w}"…`,3000);await c.w(3000);set({arms:'down',eye:'◎'});await settle(c)},
+  async c=>{ // look at the stars, then at you
+    if(P!=='peek'){pop('peek');await c.w(400)}set({look:-1});await c.w(700);set({look:1});await c.w(700);set({look:0});await blink(c);await c.w(300);await blink(c)},
+];
+
+/* ---------- presence ---------- */
+let lastAct=Date.now(),sleeping=false,busy=false,typing=false,nextAt=Date.now()+rnd(5000,9000);
+setInterval(()=>{
+  if(busy||typing)return;
+  const idle=Date.now()-lastAct;
+  if(!sleeping&&idle>40000){sleeping=true;act(async c=>{pop('full');await c.w(300);set({legs:'sit',eye:'-',mouth:'~',ears:'u',arms:'down',look:0});anim('squish');say('zz…',1800);while(c.live()){fx('z');await c.w(1700)}});return}
+  if(sleeping||doing)return;
+  if(Date.now()>nextAt){nextAt=Date.now()+rnd(6000,13000);act(pick(IDLE))}
+  else if(Math.random()<.2&&P!=='hide'){act(blink)}
+},1000);
+function wake(){
+  lastAct=Date.now();
+  if(sleeping){sleeping=false;act(async c=>{set({eye:'O',mouth:'o',ears:'a',legs:'stand'});pop('full');anim('big');say("!! i'm up",1400);await c.w(900);reset()})}
+}
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,wake));
+
+// eyes follow the pointer when he's not busy
+addEventListener('pointermove',e=>{
+  if(doing||busy||sleeping||P==='hide')return;
+  const r=spr.getBoundingClientRect(),cxp=r.left+r.width/2,d=e.clientX-cxp;
+  const look=d<-60?-1:d>60?1:0;if(look!==S.look)set({look});
+  if(Math.hypot(d,e.clientY-r.top)<70&&S.eye==='◎'&&Math.random()<.05){set({eye:'O',mouth:'o'});say('o_o',900);setTimeout(()=>{if(!doing)set({eye:'◎',mouth:' '})},900)}
+});
+
+// poking
+let pokes=[];
+spr.addEventListener('click',e=>{
+  e.stopPropagation();wake();const now=Date.now();pokes=pokes.filter(t=>now-t<1800);pokes.push(now);
+  if(pokes.length>=5){pokes=[];act(async c=>{pop('full');set({eye:'@',mouth:'o',arms:'out'});anim('shake');say('woah woah woah');fx('*',3);await c.w(1500);reset();set({eyeL:'@',eyeR:'◎'});await c.w(700);await settle(c)});return}
+  act(async c=>{
+    const was=P;pop('full');if(was!=='full'){say('you found me!');await c.w(300)}else say(pick(['hehe','that tickles','more pets pls','boop!','(=^･ω･^=)','hi :)']));
+    set({eye:pick(['^','♥']),mouth:'ω',arms:'up'});anim('wig');fx('♥',2);await c.w(1100);set({arms:'down'});await settle(c)});
+});
+
+/* ---------- input + caret ---------- */
+const inp=$('in'),caret=$('caret'),meas=$('meas'),form=$('f');
+function grow(){inp.style.height='auto';inp.style.height=Math.min(inp.scrollHeight,144)+'px'}
+function moveCaret(){
+  const before=inp.value.slice(0,inp.selectionStart),lines=before.split('\n');
+  meas.textContent=lines[lines.length-1]||'';
+  const x=inp.offsetLeft+Math.min(meas.offsetWidth,inp.clientWidth-12),y=inp.offsetTop+(lines.length-1)*24-inp.scrollTop+1;
+  caret.style.left=x+'px';caret.style.top=y+'px';return x;
+}
+let typeX=0,typeUntil=0,saidQ=false,saidLong=false;
+function typingRoutine(){
+  typing=true;
+  act(async c=>{
+    if(P!=='full'){pop('full');anim('hop');await c.w(300)}
+    set({eye:'◎',mouth:' ',arms:'down',legs:'stand'});
+    let f=0;
+    while(Date.now()<typeUntil){
+      const target=Math.max(0,Math.min(maxX(),typeX+28)),d=target-X;
+      if(Math.abs(d)>8){const dir=Math.sign(d);setX(X+dir*Math.min(9,Math.abs(d)));set({look:dir,legs:f++%2?'w1':'w2'})}
+      else{if(S.legs!=='stand')set({legs:'stand'});if(S.look!==-1)set({look:-1})}
+      await c.w(80);
+    }
+    typing=false;set({legs:'stand',look:0});
+    if(!inp.value){await c.w(300);await walk(c,home());await settle(c)}
+  });
+}
+inp.addEventListener('input',()=>{
+  wake();grow();const x=moveCaret();if(busy)return;
+  typeX=x;typeUntil=Date.now()+1800;
+  if(!typing)typingRoutine();
+  const v=inp.value;
+  if(v.includes('?')&&!saidQ){saidQ=true;say('a question!',1400)}
+  else if(v.length>140&&!saidLong){saidLong=true;say('long one huh',1400)}
+  else if(/\b(love|cute|good boy|buddy)\b/i.test(v)){set({eye:'♥',mouth:'ω'})}
+  else if(Math.random()<.025)say(pick(['ooh','go on…','typing typing','o_o','mhm']),1100);
+});
+['click','keyup','focus'].forEach(ev=>inp.addEventListener(ev,moveCaret));
+inp.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
+
+/* ---------- chat ---------- */
+const log=$('log');const hist=[];
+function add(cls,t){const h=$('hello');if(h)h.remove();const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
+let phase=null;
+
+form.addEventListener('submit',async e=>{
+  e.preventDefault();const text=inp.value.trim();if(!text||busy)return;
+  wake();inp.value='';grow();moveCaret();saidQ=saidLong=false;typing=false;
+  add('you',text);hist.push({role:'user',content:text});
+  busy=true;phase='think';
+  act(async c=>{
+    pop('full');set({legs:'jump',arms:'up',eye:'^',mouth:'ω',look:0});anim('big');say(pick(['sent!','wheee','off it goes ✦']),1000);fx('✦',2);
+    await c.w(700);set({legs:'stand',arms:'chin',eye:'◔',mouth:' '});
+    let i=0;while(phase==='think'){say('hmm'+'.'.repeat(i%4),0);set({legs:i%2?'tap':'stand'});i++;await c.w(330)}
+    hush();set({arms:'down',eye:'O',mouth:'o',legs:'stand'});anim('hop');say('ooh',800);await c.w(600);set({eye:'◎',mouth:' '});
+    while(phase==='stream'){await c.w(rnd(1400,2600));if(phase==='stream')await blink(c)}
+  });
+  const out=add('bot','');
+  try{
+    const res=await fetch('/api/chat',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({messages:hist.slice(-20)})});
+    if(!res.ok){let code='error';try{code=(await res.json()).error||code}catch(e){}throw{code}}
+    const rd=res.body.getReader(),dec=new TextDecoder();let text='';
+    for(;;){const {value,done}=await rd.read();if(done)break;text+=dec.decode(value,{stream:true});if(text){if(phase==='think')phase='stream';out.textContent=text;log.scrollTop=log.scrollHeight}}
+    if(!text.trim())throw{code:'empty'};
+    const r={text};
+    out.textContent=r.text;hist.push({role:'assistant',content:r.text});
+    phase=null;busy=false;react(r.text);
+  }catch(err){
+    phase=null;busy=false;hist.pop();
+    out.className='msg sys';
+    out.textContent=err&&err.code==='rate_limited'?'too many messages, wait a moment and try again.':err&&err.code==='too_long'?'that message is too long, try a shorter one.':'Buddy couldn’t reach Claude just now. try again in a bit.';
+    act(async c=>{set({eye:';',mouth:'_',ears:'u',arms:'down',legs:'stand'});anim('squish');say('sorry…');await c.w(2200);await settle(c)});
+  }
+  lastAct=Date.now();nextAt=Date.now()+rnd(7000,12000);inp.focus();
+});
+
+function react(t){
+  const v=t.toLowerCase();
+  act(async c=>{
+    if(/sorry|unfortunately|can't|cannot/.test(v)){set({eye:';',mouth:'_',ears:'u'});say('aw',1500);await c.w(1500)}
+    else if(/!|great|nice|awesome|congrat|yay/.test(v)){say(pick(['yay!','✧ nice ✧','woo']),1600);set({eye:'^',mouth:'ω'});for(let i=0;i<6;i++){set({arms:i%2?'up':'out',legs:i%2?'jump':'stand'});if(i%2==0)fx('✦');await c.w(220)}}
+    else{set({eye:'^',mouth:'ω'});say(pick(['done ✓','there ya go','ta-da']),1400);await wave(c,4)}
+    await settle(c);
+  });
+}
+$('clear').addEventListener('click',()=>{hist.length=0;log.innerHTML='';act(async c=>{pop('full');set({eye:'O',mouth:'o',arms:'up'});anim('wig');say('poof!',1200);fx('*',3);await c.w(1000);await settle(c)});inp.focus()});
+
+/* ---------- entrance ---------- */
+setX(home());
+act(async c=>{
+  await c.w(700);pop('peek');await c.w(700);set({look:-1});await c.w(500);set({look:1});await c.w(500);set({look:0});await blink(c);
+  pop('full');anim('big');set({eye:'^',mouth:'ω'});await c.w(500);say("hi! i'm Buddy",2600);await wave(c,8);await settle(c);
+});
+setTimeout(()=>{inp.focus();moveCaret()},50);
+}
+</script>
+</body>
+</html>

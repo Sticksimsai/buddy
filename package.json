@@ -1,0 +1,9 @@
+{
+  "name": "buddy",
+  "version": "1.0.0",
+  "description": "Buddy — a Claude chat page with a glowing ASCII companion living on the input line.",
+  "main": "server.js",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js" }
+}
