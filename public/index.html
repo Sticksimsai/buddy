@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Buddy chat</title>
-<meta name="claude:search" content="A minimal chat page for talking to Claude, set on a dark starfield. Buddy, a glowing orange ASCII character, lives behind the input line: he peeks out, pops up full body, walks to your cursor, waves, dances, stargazes, trips, falls asleep and reacts to messages. Like a terminal chat with a desk pet or tamagotchi companion.">
+<meta name="claude:search" content="A minimal chat page for talking to Claude, set on a dark starfield. Buddy, a glowing ASCII character you pick from 18 species (cat, duck, ghost, dragon, axolotl and more), lives behind the input line: he peeks out, pops up full body, walks to your cursor, waves, dances, stargazes, trips, falls asleep and reacts to messages. Like a terminal chat with a desk pet or tamagotchi companion.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -30,7 +30,7 @@ main{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;
 <canvas id="sky" aria-hidden="true"></canvas>
 <main>
 <div id="log" aria-live="polite">
-<p id="hello">this is <b>Buddy</b>. he lives behind your input line. type something, or poke him.</p>
+<p id="hello">this is <b id="hname">Buddy</b>. it lives behind your input line. type something, or poke it.</p>
 </div>
 
 <style>
@@ -76,9 +76,29 @@ form>span{color:var(--line);font-size:22px;line-height:24px;text-shadow:0 0 8px 
 <div id="caret"></div><span id="meas"></span>
 </form>
 <hr class="bar">
-<p class="hint">enter to send · shift+enter for a new line · <button id="clear" type="button">clear</button></p>
+<p class="hint">enter to send · shift+enter for a new line · <button id="swap" type="button">change buddy</button> · <button id="clear" type="button">clear</button></p>
 </div>
 </main>
+
+<style>
+#pick{position:fixed;inset:0;z-index:5;display:none;place-items:center;background:rgba(4,6,14,.72);backdrop-filter:blur(3px);padding:16px}
+#pick.on{display:grid}
+#pick>div{background:#0c1020;border:1px solid #2a3150;border-radius:14px;padding:22px;max-width:760px;width:100%;max-height:90vh;overflow:auto}
+#pick h2{margin:0 0 4px;font-size:20px;font-weight:700;color:var(--ink)}
+#pick p{margin:0 0 16px;color:var(--dim);font-size:13px}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+#grid button{background:#10152a;border:1px solid #232a45;border-radius:10px;padding:12px 6px 8px;cursor:pointer;color:var(--dim);font:13px "JetBrains Mono",monospace;display:grid;justify-items:center;gap:8px;transition:border-color .15s,transform .15s}
+#grid button:hover,#grid button:focus-visible{border-color:#55608f;transform:translateY(-2px);outline:0}
+#grid button[aria-pressed=true]{border-color:var(--glow);color:var(--ink)}
+#grid pre{margin:0;font:700 12px/1.1 "JetBrains Mono",monospace;white-space:pre}
+#pick .x{float:right;background:none;border:0;color:var(--dim);font:20px "JetBrains Mono",monospace;cursor:pointer;padding:4px 8px}
+</style>
+<div id="pick" role="dialog" aria-modal="true" aria-labelledby="pickh"><div>
+<button class="x" id="pickx" aria-label="Close">×</button>
+<h2 id="pickh">pick your buddy</h2>
+<p>it'll live on your input line. you can swap any time.</p>
+<div id="grid"></div>
+</div></div>
 
 <script>
 {
@@ -95,25 +115,36 @@ const skyObs=new ResizeObserver(size);skyObs.observe(document.body);size();reque
 
 /* ---------- Buddy: sprite ---------- */
 const spr=$('spr'),bx=$('bx'),by=$('by'),bj=$('bj'),bub=$('bubble'),stage=$('stage');
-const EARS={n:'  n_____n  ',u:'  u_____u  ',a:'  ∩_____∩  '};
-const ARMS={down:' /|     |\\ ',up:' \\|     |/ ',wa:' /|     |/ ',wb:' /|     |─ ',hips:' >|     |< ',out:' ─|     |─ ',chin:' /|     |> ',lup:' \\|     |\\ '};
-const LEGS={stand:'   ┘   └   ',w1:'   /   |   ',w2:'   |   \\   ',jump:'   \\   /   ',sit:'  ═╛   ╘═  ',tap:'   ┘   /   '};
-const S={ears:'n',eye:'◎',eyeL:null,eyeR:null,mouth:' ',look:0,arms:'down',legs:'stand'};
-function draw(){
-  const L=S.eyeL||S.eye,R=S.eyeR||S.eye,m=S.mouth;
-  const inner=S.look<0?`${L} ${m} ${R}  `:S.look>0?`  ${L} ${m} ${R}`:` ${L} ${m} ${R} `;
-  spr.textContent=[EARS[S.ears],' ('+inner+') ',ARMS[S.arms],'  |_____|  ',LEGS[S.legs]].join('\n');
+const SPECIES={"duck": {"c": "#e8e2c8", "eye": "·", "arm": 2, "l": ["   __    ", " \u003c(E )___ ", "  (  ._> ", "   `--´  "], "alt": [3, "   ´--`  "]}, "goose": {"c": "#9fe0a0", "eye": "•", "arm": 2, "l": ["  (E> ", "  ||  ", "_(__)_", " ^^^^ "], "alt": [3, "  ^^^^"]}, "blob": {"c": "#cfd3e0", "eye": "×", "arm": 2, "l": [" .------. ", "( E    E )", "(        )", " `------´ "], "alt": [3, " ´------` "]}, "cat": {"c": "#c9a6ff", "eye": "◎", "arm": 2, "l": [" /\\_/\\ ", "( E E )", "(  ω  )", "(\")_(\")"], "alt": [3, "(\")_ (\")"]}, "dragon": {"c": "#ffb020", "eye": "@", "arm": 2, "l": ["  /^\\  /^\\ ", " \u003c  E  E  >", " (   ~~   )", "  `-vvvv-´ "], "alt": [3, "  `-VVVV-´ "]}, "octopus": {"c": "#d6d9e6", "eye": "°", "arm": 1, "l": ["  .----. ", " ( E  E )", " (______)", " /\\/\\/\\/\\"], "alt": [3, " \\/\\/\\/\\/"]}, "owl": {"c": "#ff9fb8", "eye": "·", "arm": 2, "l": [" /\\  /\\ ", "((E)(E))", "(  >\u003c  )", " `----´ "]}, "penguin": {"c": "#b9a6ff", "eye": "•", "arm": 2, "l": ["  .---. ", "  (E>E) ", " /(   )\\", "  `---´ "], "alt": [3, "  ´---` "]}, "turtle": {"c": "#ffb35c", "eye": "×", "arm": 1, "l": ["  _,--._  ", " ( E  E ) ", "/[______]\\", " ``    `` "], "alt": [3, "  ``  ``  "]}, "snail": {"c": "#ffa94d", "eye": "@", "arm": 2, "l": ["E    .--. ", " \\  ( @ ) ", "  \\_`--´ ", " ~~~~~~~  "], "alt": [3, "  ~~~~~~~ "]}, "ghost": {"c": "#e6e9f2", "eye": "@", "arm": 1, "l": [" .----. ", "/ E  E \\", "|      |", "~`~``~`~"], "alt": [3, "`~`~~`~`"]}, "axolotl": {"c": "#ff8fc8", "eye": "°", "arm": 2, "l": ["}~(______)~{", "}~(E .. E)~{", "  ( .--. )  ", "  (_/  \\_)  "], "alt": [3, "  (_\\  /_)  "]}, "capybara": {"c": "#c7a0ff", "eye": "·", "arm": 2, "l": ["  ~    ~  ", " u______n ", "( E    E )", "(   oo   )", " `------´ "]}, "cactus": {"c": "#ff9fd0", "eye": "•", "arm": 1, "l": ["n  ____  n", "| |E  E| |", "|_|    |_|", "  |    |  "]}, "robot": {"c": "#ffb020", "eye": "×", "arm": 1, "l": [" .[||]. ", "[ E  E ]", "[ -==- ]", " `----´ "], "alt": [3, " ´----` "]}, "rabbit": {"c": "#e3e6f0", "eye": "◎", "arm": 2, "l": ["  (\\__/)  ", " ( E  E ) ", "=(  ..  )=", " (\")__(\") "], "alt": [3, " (\")__ (\")"]}, "mushroom": {"c": "#ff9fc0", "eye": "@", "arm": 2, "l": [" .-o-OO-o-. ", "(__________)", "   |E  E|   ", "   |____|   "]}, "chonk": {"c": "#d7dae6", "eye": "°", "arm": 2, "l": [" /\\    /\\ ", "( E    E )", "(   ..   )", " `------´ "], "alt": [3, " ´------` "]}};
+const ARMS={down:[' ',' '],up:['\\','/'],wa:[' ','/'],wb:[' ','_'],hips:['>','<'],out:['─','─'],chin:[' ','>'],lup:['\\',' ']};
+let SP_NAME=(()=>{try{return localStorage.getItem('buddy.species')}catch(e){return null}})();
+const firstVisit=!SP_NAME||!SPECIES[SP_NAME];
+if(firstVisit)SP_NAME='cat';
+let SP=SPECIES[SP_NAME];
+const S={eye:'◎',eyeL:null,eyeR:null,mouth:' ',look:0,arms:'down',legs:'stand',ears:'n'};
+function render(sp,o){
+  const w=Math.max(...sp.l.map(s=>[...s].length));
+  const base=sp.eye,L=o.eyeL||(o.eye==='◎'?base:o.eye),Rr=o.eyeR||(o.eye==='◎'?base:o.eye);
+  return sp.l.map((line,i)=>{
+    if(sp.alt&&i===sp.alt[0]&&o.legs==='w2')line=sp.alt[1];
+    let k=0;line=line.replace(/E/g,()=>k++?Rr:L);
+    line=line+' '.repeat(Math.max(0,w-[...line].length));
+    const a=i===sp.arm?ARMS[o.arms]||ARMS.down:[' ',' '];
+    return a[0]+line+a[1];
+  }).join('\n');
 }
+function draw(){spr.textContent=render(SP,S);spr.style.transform=S.look?`translateX(${S.look*3}px)`:''}
+function applyColor(){spr.style.color=SP.c;spr.style.textShadow=`0 0 6px ${SP.c}e6,0 0 18px ${SP.c}80`}
 function set(o){if('eye' in o&&!('eyeL' in o))o.eyeL=o.eyeR=null;Object.assign(S,o);draw()}
 const NEUTRAL={ears:'n',eye:'◎',mouth:' ',look:0,arms:'down',legs:'stand'};
 function reset(){set({...NEUTRAL})}
-draw();
+applyColor();draw();
 
 let X=0,P='hide';
 const maxX=()=>Math.max(0,stage.clientWidth-spr.offsetWidth);
 const home=()=>maxX()-24;
 function setX(x){X=Math.max(0,Math.min(maxX(),x));bx.style.transform=`translateX(${X}px)`}
-function pop(s){P=s;by.style.setProperty('--y',{hide:'6.4em',peek:'3.35em',full:'0em'}[s])}
+function pop(s){P=s;const n=SP.l.length;by.style.setProperty('--y',{hide:(n*1.1+1)+'em',peek:((n-2)*1.1+.05)+'em',full:'0em'}[s])}
 function anim(cls){bj.className='';void bj.offsetWidth;bj.className=cls;clearTimeout(anim.t);anim.t=setTimeout(()=>bj.className='',900)}
 let bubT;
 function say(t,ms=2400){bub.textContent=t;bub.classList.add('on');clearTimeout(bubT);if(ms)bubT=setTimeout(()=>bub.classList.remove('on'),ms)}
@@ -191,14 +222,14 @@ addEventListener('pointermove',e=>{
   if(doing||busy||sleeping||P==='hide')return;
   const r=spr.getBoundingClientRect(),cxp=r.left+r.width/2,d=e.clientX-cxp;
   const look=d<-60?-1:d>60?1:0;if(look!==S.look)set({look});
-  if(Math.hypot(d,e.clientY-r.top)<70&&S.eye==='◎'&&Math.random()<.05){set({eye:'O',mouth:'o'});say('o_o',900);setTimeout(()=>{if(!doing)set({eye:'◎',mouth:' '})},900)}
+  if(!pickEl.classList.contains('on')&&Math.hypot(d,e.clientY-r.top)<70&&S.eye==='◎'&&Math.random()<.05){set({eye:'O',mouth:'o'});say('o_o',900);setTimeout(()=>{if(!doing)set({eye:'◎',mouth:' '})},900)}
 });
 
 // poking
 let pokes=[];
 spr.addEventListener('click',e=>{
   e.stopPropagation();wake();const now=Date.now();pokes=pokes.filter(t=>now-t<1800);pokes.push(now);
-  if(pokes.length>=5){pokes=[];act(async c=>{pop('full');set({eye:'@',mouth:'o',arms:'out'});anim('shake');say('woah woah woah');fx('*',3);await c.w(1500);reset();set({eyeL:'@',eyeR:'◎'});await c.w(700);await settle(c)});return}
+  if(pokes.length>=5){pokes=[];act(async c=>{pop('full');set({eye:'@',mouth:'o',arms:'out'});anim('shake');say('woah woah woah');fx('*',3);await c.w(1500);reset();set({eyeL:'@',eyeR:SP.eye});await c.w(700);await settle(c)});return}
   act(async c=>{
     const was=P;pop('full');if(was!=='full'){say('you found me!');await c.w(300)}else say(pick(['hehe','that tickles','more pets pls','boop!','(=^･ω･^=)','hi :)']));
     set({eye:pick(['^','♥']),mouth:'ω',arms:'up'});anim('wig');fx('♥',2);await c.w(1100);set({arms:'down'});await settle(c)});
@@ -290,11 +321,28 @@ function react(t){
 }
 $('clear').addEventListener('click',()=>{hist.length=0;log.innerHTML='';act(async c=>{pop('full');set({eye:'O',mouth:'o',arms:'up'});anim('wig');say('poof!',1200);fx('*',3);await c.w(1000);await settle(c)});inp.focus()});
 
+
+/* ---------- picker ---------- */
+const pickEl=$('pick'),grid=$('grid');
+function buildGrid(){grid.innerHTML='';for(const [k,sp] of Object.entries(SPECIES)){const b=document.createElement('button');b.type='button';b.setAttribute('aria-pressed',k===SP_NAME);const pre=document.createElement('pre');pre.textContent=render(sp,NEUTRAL);pre.style.color=sp.c;pre.style.textShadow=`0 0 6px ${sp.c}99`;const n=document.createElement('span');n.textContent=k;b.append(pre,n);b.addEventListener('click',()=>choose(k));grid.appendChild(b)}}
+function openPick(){buildGrid();pickEl.classList.add('on');grid.querySelector('[aria-pressed=true]')?.focus()}
+function closePick(){pickEl.classList.remove('on');inp.focus()}
+function choose(k){
+  closePick();try{localStorage.setItem('buddy.species',k)}catch(e){}
+  if(k===SP_NAME&&P!=='hide'){act(async c=>{pop('full');anim('hop');set({eye:'^'});say('still me!');await c.w(1200);await settle(c)});return}
+  act(async c=>{pop('hide');await c.w(450);SP_NAME=k;SP=SPECIES[k];applyColor();reset();setX(home());await c.w(150);pop('peek');await c.w(500);
+    pop('full');anim('big');set({eye:'^',arms:'up'});say(`hi! i'm your ${k}`,2600);fx('✦',3);await c.w(700);await wave(c,6);await settle(c)});
+}
+$('swap').addEventListener('click',openPick);$('pickx').addEventListener('click',closePick);
+pickEl.addEventListener('click',e=>{if(e.target===pickEl)closePick()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&pickEl.classList.contains('on'))closePick()});
+
 /* ---------- entrance ---------- */
 setX(home());
-act(async c=>{
+if(firstVisit){setTimeout(openPick,500)}
+else act(async c=>{
   await c.w(700);pop('peek');await c.w(700);set({look:-1});await c.w(500);set({look:1});await c.w(500);set({look:0});await blink(c);
-  pop('full');anim('big');set({eye:'^',mouth:'ω'});await c.w(500);say("hi! i'm Buddy",2600);await wave(c,8);await settle(c);
+  pop('full');anim('big');set({eye:'^'});await c.w(500);say(`hi! i'm Buddy the ${SP_NAME}`,2600);await wave(c,8);await settle(c);
 });
 setTimeout(()=>{inp.focus();moveCaret()},50);
 }
